@@ -21,6 +21,7 @@ export function SearchBar({ value, onChange, placeholder = 'Search agents...' }:
       />
       {value && (
         <button
+          type="button"
           onClick={() => onChange('')}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
           aria-label="Clear search"

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
@@ -17,7 +17,7 @@ export function StarButton({ agentId, initialStarred, initialCount }: StarButton
   const [count, setCount] = useState(initialCount)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   async function toggle(e: React.MouseEvent) {
     e.preventDefault()
@@ -29,18 +29,21 @@ export function StarButton({ agentId, initialStarred, initialCount }: StarButton
       return
     }
 
-    setStarred(!starred)
-    setCount((c) => (starred ? c - 1 : c + 1))
     setLoading(true)
+    const prevStarred = starred
+    const prevCount = count
+    setStarred(!prevStarred)
+    setCount(prevStarred ? prevCount - 1 : prevCount + 1)
 
     try {
       const res = await fetch(`/api/agents/${agentId}/star`, { method: 'POST' })
+      if (!res.ok) throw new Error('Request failed')
       const data = await res.json()
       setStarred(data.starred)
       setCount(data.count)
     } catch {
-      setStarred(starred)
-      setCount(count)
+      setStarred(prevStarred)
+      setCount(prevCount)
     } finally {
       setLoading(false)
     }

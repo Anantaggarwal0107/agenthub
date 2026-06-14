@@ -15,6 +15,7 @@ export function FilterChips({ active, onChange }: FilterChipsProps) {
       {CATEGORIES.map((cat) => (
         <button
           key={cat}
+          type="button"
           onClick={() => onChange(cat)}
           className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
             active === cat

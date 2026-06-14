@@ -12,17 +12,24 @@ import type { Agent, AgentCategory } from '@/lib/types'
 export default function BrowsePage() {
   const [agents, setAgents] = useState<Agent[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<AgentCategory>('All')
 
   useEffect(() => {
     fetch('/api/agents')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load agents')
+        return r.json()
+      })
       .then((data) => {
         setAgents(Array.isArray(data) ? data : [])
         setLoading(false)
       })
-      .catch(() => setLoading(false))
+      .catch((err: Error) => {
+        setError(err.message)
+        setLoading(false)
+      })
   }, [])
 
   const filtered = useMemo(() => {
@@ -76,6 +83,17 @@ export default function BrowsePage() {
         {loading ? (
           <div className="text-center py-16">
             <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-slate-900 border-t-transparent" />
+          </div>
+        ) : error ? (
+          <div className="text-center py-16">
+            <p className="text-red-500 text-lg">{error}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 text-sm text-slate-600 underline"
+            >
+              Try again
+            </button>
           </div>
         ) : (
           <>

@@ -12,21 +12,43 @@ export default async function StarredPage() {
 
   if (!user) redirect('/auth/login')
 
-  const { data: stars } = await supabase
+  const { data: stars, error: starsError } = await supabase
     .from('stars')
-    .select(
-      `
+    .select(`
       agent:agent_id (
         id, user_id, name, description, category, system_prompt, model, tools, delegate_to, is_public, created_at
       )
-    `
-    )
+    `)
     .eq('user_id', user.id)
 
-  const agents: Agent[] = (stars ?? [])
+  if (starsError) {
+    console.error('Failed to fetch starred agents:', starsError.message)
+  }
+
+  const rawAgents = (stars ?? [])
     .map((s) => (Array.isArray(s.agent) ? s.agent[0] : s.agent) as Agent | null)
     .filter((a): a is Agent => Boolean(a))
-    .map((a) => ({ ...a, is_starred: true, star_count: 0 }))
+
+  const agentIds = rawAgents.map((a) => a.id)
+
+  let starCounts: Record<string, number> = {}
+  if (agentIds.length > 0) {
+    const { data: counts } = await supabase
+      .from('agent_star_counts')
+      .select('agent_id, stars')
+      .in('agent_id', agentIds)
+    if (counts) {
+      for (const row of counts) {
+        starCounts[row.agent_id] = row.stars ?? 0
+      }
+    }
+  }
+
+  const agents: Agent[] = rawAgents.map((a) => ({
+    ...a,
+    is_starred: true,
+    star_count: starCounts[a.id] ?? 0,
+  }))
 
   return (
     <div className="min-h-screen bg-slate-50">

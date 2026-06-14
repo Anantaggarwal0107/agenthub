@@ -15,11 +15,15 @@ export default async function MyAgentsPage() {
 
   if (!user) redirect('/auth/login')
 
-  const { data: agents } = await supabase
+  const { data: agents, error: agentsError } = await supabase
     .from('agents')
     .select('*')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
+
+  if (agentsError) {
+    console.error('Failed to fetch agents:', agentsError.message)
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">

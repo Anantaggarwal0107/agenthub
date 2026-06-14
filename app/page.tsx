@@ -1,65 +1,93 @@
-import Image from "next/image";
+'use client'
 
-export default function Home() {
+import { useEffect, useState, useMemo } from 'react'
+import Link from 'next/link'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { SearchBar } from '@/components/SearchBar'
+import { FilterChips } from '@/components/FilterChips'
+import { AgentGrid } from '@/components/AgentGrid'
+import type { Agent, AgentCategory } from '@/lib/types'
+
+export default function BrowsePage() {
+  const [agents, setAgents] = useState<Agent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState<AgentCategory>('All')
+
+  useEffect(() => {
+    fetch('/api/agents')
+      .then((r) => r.json())
+      .then((data) => {
+        setAgents(Array.isArray(data) ? data : [])
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }, [])
+
+  const filtered = useMemo(() => {
+    return agents.filter((a) => {
+      const matchesSearch =
+        !search ||
+        a.name.toLowerCase().includes(search.toLowerCase()) ||
+        a.description.toLowerCase().includes(search.toLowerCase())
+      const matchesCategory = category === 'All' || a.category === category
+      return matchesSearch && matchesCategory
+    })
+  }, [agents, search, category])
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="min-h-screen bg-slate-50">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <h1 className="text-xl font-bold text-slate-900">AgentHub</h1>
+          <nav className="flex items-center gap-3">
+            <Link href="/my-agents" className="text-sm text-slate-600 hover:text-slate-900">
+              My Agents
+            </Link>
+            <Link href="/starred" className="text-sm text-slate-600 hover:text-slate-900">
+              Starred
+            </Link>
+            <Link href="/agents/create">
+              <Button size="sm" className="flex items-center gap-1.5">
+                <Plus className="h-4 w-4" />
+                New Agent
+              </Button>
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <div className="bg-gradient-to-br from-slate-900 to-slate-700 text-white py-12 px-4">
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="text-4xl font-bold mb-3">Discover AI Agents</h2>
+          <p className="text-slate-300 text-lg mb-8">
+            Browse, create, and chat with specialized AI agents powered by Groq.
           </p>
+          <SearchBar value={search} onChange={setSearch} placeholder="Search by name or description..." />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-6">
+          <FilterChips active={category} onChange={setCategory} />
         </div>
+
+        {loading ? (
+          <div className="text-center py-16">
+            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-slate-900 border-t-transparent" />
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-slate-500 mb-4">
+              {filtered.length} agent{filtered.length !== 1 ? 's' : ''}
+              {category !== 'All' ? ` in ${category}` : ''}
+              {search ? ` matching "${search}"` : ''}
+            </p>
+            <AgentGrid agents={filtered} />
+          </>
+        )}
       </main>
     </div>
-  );
+  )
 }

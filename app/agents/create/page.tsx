@@ -22,17 +22,17 @@ export default function CreateAgentPage() {
         body: JSON.stringify(data),
       })
 
-      const json = await res.json()
-
       if (!res.ok) {
-        setError(json.error ?? 'Failed to create agent.')
-        setLoading(false)
+        const json = await res.json().catch(() => ({}))
+        setError((json as { error?: string }).error ?? 'Failed to create agent.')
         return
       }
 
+      const json = await res.json()
       router.push(`/agents/${json.id}`)
-    } catch (err) {
-      setError(String(err))
+    } catch {
+      setError('An unexpected error occurred. Please try again.')
+    } finally {
       setLoading(false)
     }
   }
@@ -41,7 +41,7 @@ export default function CreateAgentPage() {
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-2xl mx-auto px-4 h-16 flex items-center gap-3">
-          <Link href="/" className="text-slate-500 hover:text-slate-900">
+          <Link href="/" aria-label="Back to home" className="text-slate-500 hover:text-slate-900">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <h1 className="text-lg font-semibold text-slate-900">Create New Agent</h1>

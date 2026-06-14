@@ -177,7 +177,12 @@ export function AgentForm({
           <div className="text-sm font-medium text-slate-900">Public</div>
           <div className="text-xs text-slate-500">Listed in the marketplace for others to discover and use</div>
         </div>
-        <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+        <Switch
+          id="is_public"
+          aria-label="Make agent public"
+          checked={isPublic}
+          onCheckedChange={setIsPublic}
+        />
       </div>
 
       <Button type="submit" disabled={loading} className="w-full">

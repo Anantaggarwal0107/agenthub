@@ -16,11 +16,11 @@ export function MessageBubble({ role, content, toolResults }: MessageBubbleProps
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`}>
-      <div className={`max-w-[80%] ${isUser ? 'order-last' : ''}`}>
+      <div className="max-w-[80%]">
         {!isUser && toolResults && toolResults.length > 0 && (
           <div className="mb-2 space-y-1">
             {toolResults.map((tr, i) => (
-              <ToolResultCard key={i} name={tr.name} result={tr.result} />
+              <ToolResultCard key={`${tr.name}-${i}`} name={tr.name} result={tr.result} />
             ))}
           </div>
         )}

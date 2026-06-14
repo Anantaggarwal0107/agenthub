@@ -14,9 +14,8 @@ interface ChatWindowProps {
   agentName: string
 }
 
-let msgCounter = 0
 function newId() {
-  return `msg-${++msgCounter}-${Date.now()}`
+  return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 }
 
 export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
@@ -26,6 +25,15 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
   const [streaming, setStreaming] = useState(false)
   const [handoffInfo, setHandoffInfo] = useState<{ agentId: string; agentName: string } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+      if (handoffTimerRef.current) clearTimeout(handoffTimerRef.current)
+    }
+  }, [])
 
   const scrollToBottom = useCallback(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -35,7 +43,7 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
     scrollToBottom()
   }, [messages, scrollToBottom])
 
-  async function sendMessage() {
+  const sendMessage = useCallback(async () => {
     const content = input.trim()
     if (!content || streaming) return
 
@@ -47,7 +55,8 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
     setStreaming(true)
     setHandoffInfo(null)
 
-    const history = messages.map((m) => ({ role: m.role, content: m.content }))
+    const controller = new AbortController()
+    abortRef.current = controller
 
     try {
       const res = await fetch('/api/chat', {
@@ -55,11 +64,13 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           agentId,
-          messages: [...history, { role: 'user', content }],
+          messages: [...messages.map((m) => ({ role: m.role, content: m.content })), { role: 'user', content }],
         }),
+        signal: controller.signal,
       })
 
       if (!res.ok || !res.body) {
+        res.body?.cancel()
         const err = await res.json().catch(() => ({ error: 'Unknown error' }))
         setMessages((prev) => {
           const updated = [...prev]
@@ -86,6 +97,7 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
         buffer = lines.pop() ?? ''
 
         for (const line of lines) {
+          if (done) break
           if (!line.startsWith('data: ')) continue
           const raw = line.slice(6).trim()
           if (!raw) continue
@@ -120,12 +132,14 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
             })
           } else if (event.type === 'handoff') {
             setHandoffInfo({ agentId: event.targetAgentId, agentName: event.targetAgentName })
-            setTimeout(() => {
+            handoffTimerRef.current = setTimeout(() => {
               router.push(`/agents/${event.targetAgentId}`)
             }, 2000)
             done = true
+            break
           } else if (event.type === 'done') {
             done = true
+            break
           } else if (event.type === 'error') {
             setMessages((prev) => {
               const updated = [...prev]
@@ -136,29 +150,31 @@ export function ChatWindow({ agentId, agentName }: ChatWindowProps) {
               return updated
             })
             done = true
+            break
           }
         }
       }
     } catch (err) {
+      if ((err as Error).name === 'AbortError') return
       setMessages((prev) => {
         const updated = [...prev]
         const last = updated[updated.length - 1]
         if (last.role === 'assistant') {
-          updated[updated.length - 1] = { ...last, content: `Connection error: ${String(err)}` }
+          updated[updated.length - 1] = { ...last, content: 'Connection error. Please try again.' }
         }
         return updated
       })
     } finally {
       setStreaming(false)
     }
-  }
+  }, [agentId, input, messages, streaming, router])
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       sendMessage()
     }
-  }
+  }, [sendMessage])
 
   return (
     <div className="flex flex-col h-full">

@@ -1,96 +1,35 @@
 # AgentHub
 
-An open AI agent marketplace where you can create, browse, and chat with specialized AI agents — all powered by Groq's ultra-fast LLM inference.
+AI agent marketplace — create specialized agents, give them tools, and chat with them. Agents can hand off conversations to other agents.
 
-## Features
+## What it does
 
-- **Browse & discover** public agents with search and category filtering
-- **Create agents** with custom system prompts, tool access, and model choice
-- **Chat with agents** via a real-time streaming interface (SSE)
-- **Tool calling** — agents can search the web, fetch weather, or do math
-- **Multi-agent handoff** — an agent can delegate conversations to a specialist agent
-- **Star agents** to save favorites (optimistic UI updates)
-- **Auth** via Supabase (email/password with confirmation)
-- **Row-level security** — users only see their own private agents
+Build a library of AI agents, each with a custom system prompt, model selection, and set of tools (web search, weather, calculator). Chat with any agent — it can call tools mid-conversation or delegate to a specialist agent. Conversations and messages are persisted per user with Supabase Row-Level Security enforcing strict data isolation.
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS |
-| UI Components | shadcn/ui, Lucide React |
-| Backend | Next.js API Routes (server-side Groq calls) |
-| LLM | Groq SDK (llama-3.1-8b-instant, mixtral-8x7b-32768) |
-| Auth + DB | Supabase (Postgres + RLS) |
-| Streaming | Server-Sent Events (SSE) |
+- **Frontend**: Next.js 14, React 19, TypeScript, Tailwind CSS, shadcn/ui
+- **Backend**: Next.js API Routes
+- **AI**: Groq SDK (llama-3.1-8b-instant, mixtral-8x7b)
+- **Database**: Supabase PostgreSQL with Row-Level Security (RLS)
+- **Auth**: Supabase email/password
+- **Streaming**: Server-Sent Events (SSE)
 
-## Quick Start
+## Key Technical Features
 
-### 1. Clone and install
+- **Two-stage tool-calling pipeline** — first LLM call checks for tool use, executes tools, second call generates final response using tool results with full message history
+- **Multi-agent delegation** — agents can hand off to specialist agents; delegation tracked in the database
+- **Supabase RLS** — row-level security policies on agents, conversations, messages, and stars ensure users only access their own data
+- **Dynamic tool configuration** — tools are enabled per-agent via database config; dispatcher filters available tools at inference time
+- **Optimistic UI** — star/unstar updates optimistically without waiting for server confirmation
+
+## Running locally
+
+1. Create a Supabase project and run the migrations in `/supabase`
+2. Copy `.env.example` to `.env.local` and fill in credentials
+3. Run:
 
 ```bash
-git clone <repo-url>
-cd agenthub
 npm install
-```
-
-### 2. Configure environment
-
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
-
-```
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-GROQ_API_KEY=gsk_your_groq_key
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-```
-
-### 3. Set up Supabase
-
-- Create a project at [supabase.com](https://supabase.com)
-- Open the SQL Editor and run the full schema from `supabase/schema.sql`
-- Enable email auth under Authentication → Providers
-
-### 4. Run the dev server
-
-```bash
 npm run dev
 ```
-
-Visit [http://localhost:3000](http://localhost:3000)
-
-## Available Tools
-
-| Tool | Description | API Key Required |
-|------|-------------|-----------------|
-| `web_search` | DuckDuckGo search | No |
-| `get_weather` | Current weather via Open-Meteo | No |
-| `calculator` | Safe math expression evaluator | No |
-
-## Project Structure
-
-```
-app/                   # Next.js App Router pages + API routes
-  agents/              # Agent detail (chat) + create pages
-  auth/                # Login + signup pages
-  my-agents/           # User's own agents management
-  starred/             # User's starred agents
-  api/                 # REST + SSE API routes
-components/            # Reusable React components
-lib/
-  supabase/            # Browser + server Supabase clients
-  tools/               # Tool implementations + dispatcher
-  groq.ts              # Groq SDK client
-  types.ts             # Shared TypeScript interfaces
-middleware.ts          # Route protection
-supabase/
-  schema.sql           # Full database schema with RLS policies
-```
-
-## License
-
-MIT

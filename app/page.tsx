@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -15,8 +15,12 @@ export default function BrowsePage() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<AgentCategory>('All')
+  const [loadingDemo, setLoadingDemo] = useState(false)
+  const [demoError, setDemoError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const fetchAgents = useCallback(() => {
+    setLoading(true)
+    setError(null)
     fetch('/api/agents')
       .then((r) => {
         if (!r.ok) throw new Error('Failed to load agents')
@@ -32,6 +36,27 @@ export default function BrowsePage() {
       })
   }, [])
 
+  useEffect(() => {
+    fetchAgents()
+  }, [fetchAgents])
+
+  const handleLoadDemo = useCallback(async () => {
+    setLoadingDemo(true)
+    setDemoError(null)
+    try {
+      const res = await fetch('/api/agents/seed', { method: 'POST' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.error ?? 'Failed to seed demo agents')
+      }
+      fetchAgents()
+    } catch (err: unknown) {
+      setDemoError(err instanceof Error ? err.message : 'Unknown error')
+    } finally {
+      setLoadingDemo(false)
+    }
+  }, [fetchAgents])
+
   const filtered = useMemo(() => {
     return agents.filter((a) => {
       const matchesSearch =
@@ -42,6 +67,9 @@ export default function BrowsePage() {
       return matchesSearch && matchesCategory
     })
   }, [agents, search, category])
+
+  // Show "Load Demo Agents" when the global list is empty (not just filtered)
+  const showLoadDemo = !loading && !error && agents.length === 0
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -80,29 +108,57 @@ export default function BrowsePage() {
           <FilterChips active={category} onChange={setCategory} />
         </div>
 
-        {loading ? (
-          <div className="text-center py-16">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-slate-900 border-t-transparent" />
-          </div>
-        ) : error ? (
+        {error ? (
           <div className="text-center py-16">
             <p className="text-red-500 text-lg">{error}</p>
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={fetchAgents}
               className="mt-4 text-sm text-slate-600 underline"
             >
               Try again
             </button>
           </div>
+        ) : showLoadDemo ? (
+          <div className="text-center py-16">
+            <p className="text-slate-500 text-lg font-medium mb-2">No agents yet</p>
+            <p className="text-slate-400 text-sm mb-6">
+              Get started instantly by loading three demo agents.
+            </p>
+            <button
+              type="button"
+              onClick={handleLoadDemo}
+              disabled={loadingDemo}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60 transition-colors shadow-sm"
+            >
+              {loadingDemo ? (
+                <>
+                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Loading demo agents…
+                </>
+              ) : (
+                'Load Demo Agents'
+              )}
+            </button>
+            {demoError && (
+              <p className="mt-3 text-sm text-red-500">{demoError}</p>
+            )}
+          </div>
         ) : (
           <>
-            <p className="text-sm text-slate-500 mb-4">
-              {filtered.length} agent{filtered.length !== 1 ? 's' : ''}
-              {category !== 'All' ? ` in ${category}` : ''}
-              {search ? ` matching "${search}"` : ''}
-            </p>
-            <AgentGrid agents={filtered} />
+            {!loading && (
+              <p className="text-sm text-slate-500 mb-4">
+                {filtered.length} agent{filtered.length !== 1 ? 's' : ''}
+                {category !== 'All' ? ` in ${category}` : ''}
+                {search ? ` matching "${search}"` : ''}
+              </p>
+            )}
+            <AgentGrid
+              agents={filtered}
+              loading={loading}
+              onLoadDemo={filtered.length === 0 && !loading && agents.length > 0 ? undefined : undefined}
+              loadingDemo={loadingDemo}
+            />
           </>
         )}
       </main>
